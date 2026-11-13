@@ -76,7 +76,7 @@ const InternshipForm = ({ open, onClose, onSubmit, editingInternship = null }) =
   ];
 
   const perkOptions = [
-    "Certificate", "Letter of recommendation", "Job offer", "Informal dress code",
+    "Certificate", "Letter of recommendation", "Job offer",
     "Free snacks & beverages", "5 days a week", "Flexible hours", "Work from home",
     "Mentorship program", "Training sessions", "Team outings", "Health insurance"
   ];

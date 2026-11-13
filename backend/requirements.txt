@@ -5,6 +5,7 @@ numpy
 nltk
 sentence-transformers
 scikit-learn
-PyPDF2
+pypdf
 python-docx
 flask-cors
+pytest

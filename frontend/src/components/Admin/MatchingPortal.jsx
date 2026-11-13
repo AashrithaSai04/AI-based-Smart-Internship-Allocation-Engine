@@ -132,7 +132,12 @@ const MatchingPortal = () => {
     setLoading(true);
     try {
       // Use real backend API
-      const matches = await matchResumes(selectedJobDetails.id, topN);
+      const matches = await matchResumes(selectedJobDetails.id, {
+        skills: preferences.skillWeight / 100,
+        location: preferences.locationWeight / 100,
+        socialCat: preferences.socialCategoryWeight / 100,
+        pastPart: preferences.pastParticipationWeight / 100,
+      }, topN);
       
       // Transform backend response to display format
       const formattedResults = matches.map((match, index) => ({
@@ -154,37 +159,7 @@ const MatchingPortal = () => {
       setResults(formattedResults);
     } catch (error) {
       console.error("Matching failed", error);
-      // Fallback to mock data if backend fails
-      setResults([
-        {
-          id: 1,
-          student: "Alice Johnson",
-          internship: selectedJobDetails.title,
-          company: selectedJobDetails.company,
-          matchScore: 92,
-          skillsMatch: 95,
-          locationMatch: "San Francisco",
-          category: "Data Science",
-          socialCategory: "General",
-          pastParticipation: false,
-          overallFit: "Excellent",
-          status: "Recommended",
-        },
-        {
-          id: 2,
-          student: "Bob Smith", 
-          internship: selectedJobDetails.title,
-          company: selectedJobDetails.company,
-          matchScore: 87,
-          skillsMatch: 80,
-          locationMatch: "New York",
-          category: "Technology",
-          socialCategory: "SC",
-          pastParticipation: true,
-          overallFit: "Very Good",
-          status: "Recommended",
-        }
-      ]);
+      setResults([]);
     } finally {
       setLoading(false);
     }

@@ -17,6 +17,7 @@ import Settings from "./components/Admin/Settings.jsx";
 import AdminLayout from "./components/Admin/AdminLayout.jsx";
 import PrivateRoute from "./components/Auth/PrivateRoute.jsx";
 import Login from "./components/Auth/Auth.jsx";
+import AdminLogin from "./components/Auth/AdminLogin.jsx";
 
 // Create a modern theme
 const theme = createTheme({
@@ -72,14 +73,14 @@ function App() {
       <Router>
         <Routes>
           <Route path="/" element={<Login />} />
+          <Route path="/admin/login" element={<AdminLogin />} />
           <Route
             path="/register"
             element={
               <Register
-                onRegisterSuccess={(role) => {
-                  localStorage.setItem("role", role);
+                onRegisterSuccess={(user) => {
                   window.location.href =
-                    role === "admin" ? "/admin/dashboard" : "/student/dashboard";
+                    user.role === "admin" ? "/admin/dashboard" : "/student/dashboard";
                 }}
               />
             }

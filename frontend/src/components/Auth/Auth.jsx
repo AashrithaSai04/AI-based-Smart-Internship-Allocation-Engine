@@ -4,33 +4,39 @@ import {
   Button,
   TextField,
   Typography,
-  Radio,
-  RadioGroup,
-  FormControlLabel,
   Paper,
   Stack,
   Container,
   Avatar,
   Divider,
 } from "@mui/material";
-import { LockOutlined, School, AdminPanelSettings } from "@mui/icons-material";
+import { loginUser } from "../../api/api";
+import { LockOutlined } from "@mui/icons-material";
 
 const Login = () => {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
-    role: "student",
   });
+  const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    localStorage.setItem("role", formData.role);
-    window.location.href =
-      formData.role === "admin" ? "/admin/dashboard" : "/student/dashboard";
+    setError("");
+    setLoading(true);
+    try {
+      const result = await loginUser(formData);
+      window.location.href = result.user.role === "admin" ? "/admin/dashboard" : "/student/dashboard";
+    } catch (submitError) {
+      setError(submitError.message || "Unable to sign in.");
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -73,7 +79,7 @@ const Login = () => {
               <LockOutlined fontSize="large" />
             </Avatar>
             <Typography component="h1" variant="h4" fontWeight="bold">
-              Smart Allocation Portal
+              Student Login
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
               Connect students with perfect internship opportunities
@@ -113,54 +119,7 @@ const Login = () => {
                 }}
               />
               
-              <Box>
-                <Typography variant="subtitle1" gutterBottom fontWeight="medium">
-                  Login as:
-                </Typography>
-                <RadioGroup
-                  row
-                  name="role"
-                  value={formData.role}
-                  onChange={handleChange}
-                  sx={{ gap: 2 }}
-                >
-                  <FormControlLabel
-                    value="student"
-                    control={<Radio />}
-                    label={
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <School fontSize="small" />
-                        Student
-                      </Box>
-                    }
-                    sx={{
-                      border: "1px solid",
-                      borderColor: formData.role === "student" ? "primary.main" : "grey.300",
-                      borderRadius: 2,
-                      px: 2,
-                      py: 1,
-                      mr: 1,
-                    }}
-                  />
-                  <FormControlLabel
-                    value="admin"
-                    control={<Radio />}
-                    label={
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
-                        <AdminPanelSettings fontSize="small" />
-                        Admin
-                      </Box>
-                    }
-                    sx={{
-                      border: "1px solid",
-                      borderColor: formData.role === "admin" ? "primary.main" : "grey.300",
-                      borderRadius: 2,
-                      px: 2,
-                      py: 1,
-                    }}
-                  />
-                </RadioGroup>
-              </Box>
+              {error && <Typography color="error">{error}</Typography>}
 
               <Button
                 type="submit"
@@ -173,6 +132,7 @@ const Login = () => {
                   background: "linear-gradient(45deg, #1976d2 30%, #42a5f5 90%)",
                   boxShadow: "0 3px 5px 2px rgba(25, 118, 210, .3)",
                 }}
+                disabled={loading}
               >
                 Sign In
               </Button>
@@ -193,6 +153,9 @@ const Login = () => {
             sx={{ py: 1.5 }}
           >
             Create New Account
+          </Button>
+          <Button href="/admin/login" fullWidth sx={{ mt: 1 }}>
+            Admin Login
           </Button>
         </Paper>
       </Box>

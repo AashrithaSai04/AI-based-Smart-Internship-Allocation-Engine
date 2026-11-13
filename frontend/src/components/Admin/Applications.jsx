@@ -43,55 +43,11 @@ const Applications = () => {
   const [selectedApplication, setSelectedApplication] = useState(null);
   const [showApplicationDialog, setShowApplicationDialog] = useState(false);
   const [showDeadlineDialog, setShowDeadlineDialog] = useState(false);
-  const [selectedInternship, setSelectedInternship] = useState(null);
+  const [internshipId, setInternshipId] = useState("");
   const [deadline, setDeadline] = useState("");
-  const [maxApplications, setMaxApplications] = useState(100);
   const [filterStatus, setFilterStatus] = useState("all");
   const [loading, setLoading] = useState(false);
   const [alert, setAlert] = useState({ show: false, message: "", severity: "info" });
-
-  // Mock data for demonstration
-  const mockApplications = [
-    {
-      id: 1,
-      student_name: "Alice Johnson",
-      student_email: "alice@example.com",
-      internship_title: "Software Development Intern",
-      company: "TechCorp",
-      location: "Mumbai",
-      social_category: "General",
-      past_participation: 1,
-      submitted_at: "2025-09-20T10:30:00Z",
-      status: "pending",
-      ai_score: 0.87
-    },
-    {
-      id: 2,
-      student_name: "Bob Smith",
-      student_email: "bob@example.com",
-      internship_title: "Data Science Intern",
-      company: "DataLab",
-      location: "Delhi",
-      social_category: "OBC",
-      past_participation: 0,
-      submitted_at: "2025-09-19T14:20:00Z",
-      status: "pending",
-      ai_score: 0.92
-    },
-    {
-      id: 3,
-      student_name: "Carol Davis",
-      student_email: "carol@example.com",
-      internship_title: "UI/UX Design Intern",
-      company: "DesignStudio",
-      location: "Bangalore",
-      social_category: "SC",
-      past_participation: 2,
-      submitted_at: "2025-09-18T09:15:00Z",
-      status: "accepted",
-      ai_score: 0.95
-    }
-  ];
 
   useEffect(() => {
     loadApplications();
@@ -100,12 +56,8 @@ const Applications = () => {
   const loadApplications = async () => {
     try {
       setLoading(true);
-      // In a real app, this would fetch from backend
-      // const data = await getApplications();
-      // setApplications(data);
-      
-      // For now, use mock data
-      setApplications(mockApplications);
+      const data = await getApplications();
+      setApplications(data);
     } catch (error) {
       console.error("Error loading applications:", error);
       showAlert("Error loading applications", "error");
@@ -119,25 +71,16 @@ const Applications = () => {
     setShowApplicationDialog(true);
   };
 
-  const handleSetDeadline = (internship) => {
-    setSelectedInternship(internship);
-    setShowDeadlineDialog(true);
-  };
-
   const handleSaveDeadline = async () => {
     try {
       setLoading(true);
-      // In a real app, call backend API
-      // await setApplicationDeadline({
-      //   internship_id: selectedInternship.id,
-      //   deadline: deadline,
-      //   max_applications: maxApplications
-      // });
-      
-      showAlert(`Deadline set for ${selectedInternship} successfully!`, "success");
+      await setApplicationDeadline({
+        internship_id: internshipId,
+        deadline,
+      });
+      showAlert(`Deadline set for internship ${internshipId} successfully!`, "success");
       setShowDeadlineDialog(false);
       setDeadline("");
-      setMaxApplications(100);
     } catch (error) {
       console.error("Error setting deadline:", error);
       showAlert("Error setting deadline", "error");
@@ -149,9 +92,7 @@ const Applications = () => {
   const handleTriggerMatching = async () => {
     try {
       setLoading(true);
-      // In a real app, call backend API
-      // await triggerBatchMatching();
-      
+      await triggerBatchMatching(internshipId);
       showAlert("Batch matching triggered successfully!", "success");
       loadApplications(); // Refresh data
     } catch (error) {
@@ -308,7 +249,7 @@ const Applications = () => {
                     <TableCell>
                       <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
                         <Typography variant="body2">
-                          {(application.ai_score * 100).toFixed(1)}%
+                          {((application.ai_score ?? application.Final_Score ?? 0) * 100).toFixed(1)}%
                         </Typography>
                         <Box
                           sx={{
@@ -321,9 +262,9 @@ const Applications = () => {
                         >
                           <Box
                             sx={{
-                              width: `${application.ai_score * 100}%`,
+                              width: `${(application.ai_score ?? application.Final_Score ?? 0) * 100}%`,
                               height: "100%",
-                              backgroundColor: application.ai_score > 0.8 ? "#4caf50" : application.ai_score > 0.6 ? "#ff9800" : "#f44336",
+                              backgroundColor: (application.ai_score ?? application.Final_Score ?? 0) > 0.8 ? "#4caf50" : (application.ai_score ?? application.Final_Score ?? 0) > 0.6 ? "#ff9800" : "#f44336",
                             }}
                           />
                         </Box>
@@ -392,7 +333,7 @@ const Applications = () => {
                 <Typography variant="h6" gutterBottom>Application Details</Typography>
                 <Typography><strong>Position:</strong> {selectedApplication.internship_title}</Typography>
                 <Typography><strong>Company:</strong> {selectedApplication.company}</Typography>
-                <Typography><strong>AI Match Score:</strong> {(selectedApplication.ai_score * 100).toFixed(1)}%</Typography>
+                <Typography><strong>AI Match Score:</strong> {((selectedApplication.ai_score ?? selectedApplication.Final_Score ?? 0) * 100).toFixed(1)}%</Typography>
                 <Typography><strong>Status:</strong> 
                   <Chip
                     label={selectedApplication.status}
@@ -434,21 +375,21 @@ const Applications = () => {
             <Grid item xs={12}>
               <TextField
                 fullWidth
-                type="datetime-local"
-                label="Application Deadline"
-                value={deadline}
-                onChange={(e) => setDeadline(e.target.value)}
-                InputLabelProps={{ shrink: true }}
+                type="number"
+                label="Internship ID"
+                value={internshipId}
+                onChange={(e) => setInternshipId(e.target.value)}
+                inputProps={{ min: 0 }}
               />
             </Grid>
             <Grid item xs={12}>
               <TextField
                 fullWidth
-                type="number"
-                label="Maximum Applications"
-                value={maxApplications}
-                onChange={(e) => setMaxApplications(parseInt(e.target.value) || 0)}
-                inputProps={{ min: 1 }}
+                type="datetime-local"
+                label="Application Deadline"
+                value={deadline}
+                onChange={(e) => setDeadline(e.target.value)}
+                InputLabelProps={{ shrink: true }}
               />
             </Grid>
           </Grid>
@@ -458,7 +399,7 @@ const Applications = () => {
           <Button
             variant="contained"
             onClick={handleSaveDeadline}
-            disabled={!deadline || loading}
+            disabled={!internshipId || !deadline || loading}
           >
             Set Deadline
           </Button>

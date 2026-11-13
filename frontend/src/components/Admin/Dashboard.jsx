@@ -57,7 +57,7 @@ import {
   PointElement,
   LineElement,
 } from 'chart.js';
-import { getAdminDashboardStats } from "../../api/api";
+import { getAdminDashboardStats, logoutUser } from "../../api/api";
 
 ChartJS.register(
   CategoryScale,
@@ -76,12 +76,12 @@ const DRAWER_WIDTH = 260;
 const AdminDashboard = () => {
   const navigate = useNavigate();
   const [stats, setStats] = useState({
-    totalStudents: 125,
-    totalInternships: 45,
-    filledPositions: 32,
-    pendingApplications: 28,
-    successfulMatches: 89,
-    averageMatchScore: 85.2,
+    totalStudents: 0,
+    totalInternships: 0,
+    filledPositions: 0,
+    pendingApplications: 0,
+    successfulMatches: 0,
+    averageMatchScore: null,
   });
   const [recentActivities] = useState([
     { id: 1, student: "Alice Johnson", internship: "Software Dev at TechCorp", status: "matched", time: "2 hours ago" },
@@ -153,9 +153,12 @@ const AdminDashboard = () => {
     ],
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem("role");
-    window.location.href = "/";
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } finally {
+      window.location.href = "/";
+    }
   };
 
   return (
@@ -295,7 +298,7 @@ const AdminDashboard = () => {
                   </Avatar>
                   <Box>
                     <Typography variant="h4" fontWeight="bold">
-                      {stats.averageMatchScore}%
+                      {stats.averageMatchScore == null ? "N/A" : `${stats.averageMatchScore}%`}
                     </Typography>
                     <Typography variant="body2" sx={{ opacity: 0.9 }}>
                       Avg Match Score

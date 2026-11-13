@@ -1,5 +1,11 @@
-# Python Virtual Environment
+# Python virtual environments and generated files
 venv/
+.venv/
+**/venv/
+**/.venv/
+__pycache__/
+**/__pycache__/
+*.pyc
 
 # Node.js Dependencies
 node_modules/
@@ -16,3 +22,14 @@ build/
 dist/
 package-lock.json
 npm-debug.log
+
+# Local databases, uploads, environment files, and secrets
+backend/uploads/
+backend/resumes_updated.csv
+backend/resumes_df_loaded.pkl
+backend/resume_embeddings.npy
+*.sqlite3
+*.sqlite
+*.db
+.env
+.env.*

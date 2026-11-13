@@ -30,6 +30,7 @@ import {
   Assignment as AssignmentIcon,
 } from "@mui/icons-material";
 import { useNavigate, useLocation } from "react-router-dom";
+import { logoutUser } from "../../api/api";
 
 const drawerWidth = 240;
 
@@ -51,10 +52,12 @@ const AdminLayout = ({ children }) => {
     setAnchorEl(null);
   };
 
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('role');
-    navigate('/');
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } finally {
+      navigate('/');
+    }
   };
 
   const menuItems = [

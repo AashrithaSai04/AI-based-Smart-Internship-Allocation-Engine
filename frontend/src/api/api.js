@@ -1,33 +1,43 @@
 // api.js - Updated for backend integration
 
-// Import mock functions for fallback
-import {
-  mockGetInternships,
-  mockGetAdminDashboardStats,
-  mockMatchStudents,
-  mockSubmitApplication,
-} from './mockApi';
+// Keep the legacy mock matcher for callers that do not provide a job index.
+import { mockMatchStudents } from './mockApi';
 
 // Base API configuration
 const API_BASE_URL = 'http://localhost:5000'; // Backend Flask server
 
-export const getInternships = async () => {
-  try {
-    // For now, use mock data since backend doesn't have a get all endpoint
-    // TODO: Add backend endpoint to retrieve all internships
-    return await mockGetInternships();
-  } catch (error) {
-    console.error('Error fetching internships:', error);
-    throw error;
+const getCsrfToken = () =>
+  document.cookie
+    .split('; ')
+    .find((cookie) => cookie.startsWith('csrf_token='))
+    ?.split('=')[1] || '';
+
+const apiFetch = (url, options = {}) => {
+  const method = (options.method || 'GET').toUpperCase();
+  const headers = { ...(options.headers || {}) };
+  const csrfToken = getCsrfToken();
+  if (method !== 'GET' && csrfToken) {
+    headers['X-CSRF-Token'] = decodeURIComponent(csrfToken);
   }
+  return fetch(url, { ...options, credentials: 'include', headers });
 };
 
-export const getAdminDashboardStats = () => mockGetAdminDashboardStats();
+export const getInternships = async () => {
+  const response = await apiFetch(`${API_BASE_URL}/get_internships`);
+  if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+  return response.json();
+};
+
+export const getAdminDashboardStats = async () => {
+  const response = await apiFetch(`${API_BASE_URL}/admin/dashboard/stats`);
+  if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+  return response.json();
+};
 
 // Match internships for a student resume
 export const matchInternships = async (resumeIndex, topN = 15) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/match_internships`, {
+    const response = await apiFetch(`${API_BASE_URL}/match_internships`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -52,7 +62,7 @@ export const matchInternships = async (resumeIndex, topN = 15) => {
 // Match resumes for a job/internship
    export const matchResumes = async (jobIndex, weights = {}, topN = 15) => {
      try {
-       const response = await fetch(`${API_BASE_URL}/match_resumes`, {
+       const response = await apiFetch(`${API_BASE_URL}/match_resumes`, {
          method: 'POST',
          headers: {
            'Content-Type': 'application/json',
@@ -89,43 +99,19 @@ export const matchStudents = async (criteria) => {
     return await mockMatchStudents(criteria);
   } catch (error) {
     console.error('Error matching students:', error);
-    return await mockMatchStudents(criteria);
+    throw error;
   }
 };
 
 export const submitApplication = (internshipId, data) =>
-  mockSubmitApplication(internshipId, data);
+  submitInternshipApplication({ ...data, internship_id: internshipId });
 
 // Upload and match resume text (new function)
 export const uploadResumeAndMatch = async (resumeText) => {
   try {
-    // TODO: Backend endpoint for text-based resume upload and matching
-    // For now, simulate with formatted mock data
-    console.log('Uploading resume text for matching:', resumeText.substring(0, 100) + '...');
-    
-    // Return formatted mock data similar to backend response
-    return [
-      {
-        "Role": "Data Science Internship",
-        "Company Name": "Tech Corp",
-        "Location": "Bangalore",
-        "Skills": "Python, Machine Learning, SQL",
-        "Stipend": "₹15,000/month",
-        "Skills_Score": 0.85,
-        "Final_Score": 0.82,
-        "Sector": "Technology"
-      },
-      {
-        "Role": "Software Development Internship", 
-        "Company Name": "StartupXYZ",
-        "Location": "Mumbai",
-        "Skills": "React, JavaScript, Node.js",
-        "Stipend": "₹12,000/month",
-        "Skills_Score": 0.75,
-        "Final_Score": 0.73,
-        "Sector": "Technology"
-      }
-    ];
+    const file = new File([resumeText], 'resume.txt', { type: 'text/plain' });
+    const result = await uploadResumeFile(file, { instantMatch: true });
+    return result.instant_matches || [];
   } catch (error) {
     console.error('Error uploading resume and matching:', error);
     throw error;
@@ -134,15 +120,50 @@ export const uploadResumeAndMatch = async (resumeText) => {
 
 // Add other functions as needed (e.g., login, register) and mock them as well
 export const registerUser = async (formData) => {
-    console.log('Mocking user registration with:', formData);
-    return { status: 200, message: 'Registration successful' };
+  const response = await apiFetch(`${API_BASE_URL}/register`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: formData.name, email: formData.email, password: formData.password }),
+  });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => ({}));
+    throw new Error(errorBody.error || `HTTP error! status: ${response.status}`);
+  }
+  return response.json();
 };
 
 export const loginUser = async (formData) => {
-    console.log('Mocking user login with:', formData);
+  const response = await apiFetch(`${API_BASE_URL}/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: formData.email, password: formData.password }),
+  });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => ({}));
+    throw new Error(errorBody.error || `HTTP error! status: ${response.status}`);
+  }
+  return response.json();
+};
+/*
     const mockToken = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJ1c2VySWQiOiIxMjM0NSIsImlhdCI6MTY3ODkwMTIzNH0.S-gTjY6wD6hW5z_Iu-0jV-R2QyG-8b9D-Y2Qf5y5ZtY";
     localStorage.setItem('token', mockToken);
     return { status: 200, message: 'Login successful' };
+};
+*/
+
+export const getCurrentUser = async () => {
+  const response = await apiFetch(`${API_BASE_URL}/me`);
+  if (!response.ok) throw new Error(`HTTP error! status: ${response.status}`);
+  return response.json();
+};
+
+export const logoutUser = async () => {
+  const response = await apiFetch(`${API_BASE_URL}/logout`, { method: 'POST' });
+  if (!response.ok) {
+    const errorBody = await response.json().catch(() => ({}));
+    throw new Error(errorBody.error || `HTTP error! status: ${response.status}`);
+  }
+  return response.json();
 };
 
 // New API functions for file upload and deadline management
@@ -158,7 +179,7 @@ export const uploadResumeFile = async (file, options = {}) => {
     formData.append('social_category', options.socialCategory || 'General');
     formData.append('past_participation', options.pastParticipation || 0);
 
-    const response = await fetch(`${API_BASE_URL}/upload_resume`, {
+    const response = await apiFetch(`${API_BASE_URL}/upload_resume`, {
       method: 'POST',
       body: formData
     });
@@ -177,7 +198,7 @@ export const uploadResumeFile = async (file, options = {}) => {
 // Submit application for internship (with deadline support)
 export const submitInternshipApplication = async (applicationData) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/submit_application`, {
+    const response = await apiFetch(`${API_BASE_URL}/submit_application`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -196,10 +217,33 @@ export const submitInternshipApplication = async (applicationData) => {
   }
 };
 
+// Student-only AI assistant for internship guidance
+export const studentChat = async (chatPayload) => {
+  try {
+    const response = await apiFetch(`${API_BASE_URL}/student/chat`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(chatPayload),
+    });
+
+    if (!response.ok) {
+      const errorBody = await response.json().catch(() => ({}));
+      throw new Error(errorBody.error || `HTTP error! status: ${response.status}`);
+    }
+
+    return await response.json();
+  } catch (error) {
+    console.error('Error getting student chat response:', error);
+    throw error;
+  }
+};
+
 // Set deadline for internship applications
 export const setDeadline = async (internshipId, deadline) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/set_deadline`, {
+    const response = await apiFetch(`${API_BASE_URL}/set_deadline`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -229,7 +273,7 @@ export const getApplications = async (internshipId = null) => {
       url += `?internship_id=${internshipId}`;
     }
 
-    const response = await fetch(url);
+    const response = await apiFetch(url);
 
     if (!response.ok) {
       throw new Error(`HTTP error! status: ${response.status}`);
@@ -245,7 +289,7 @@ export const getApplications = async (internshipId = null) => {
 // Process deadline-based matching
 export const processDeadlineMatching = async (internshipId) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/process_deadline_matching`, {
+    const response = await apiFetch(`${API_BASE_URL}/process_deadline_matching`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -256,7 +300,8 @@ export const processDeadlineMatching = async (internshipId) => {
     });
 
     if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
+      const errorBody = await response.json().catch(() => ({}));
+      throw new Error(errorBody.error || `HTTP error! status: ${response.status}`);
     }
 
     return await response.json();
@@ -269,7 +314,7 @@ export const processDeadlineMatching = async (internshipId) => {
 // Additional admin functions for application management
 export const setApplicationDeadline = async (data) => {
   try {
-    const response = await fetch(`${API_BASE_URL}/set_deadline`, {
+    const response = await apiFetch(`${API_BASE_URL}/set_deadline`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -288,22 +333,9 @@ export const setApplicationDeadline = async (data) => {
   }
 };
 
-export const triggerBatchMatching = async () => {
-  try {
-    const response = await fetch(`${API_BASE_URL}/trigger_batch_matching`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      }
-    });
-
-    if (!response.ok) {
-      throw new Error(`HTTP error! status: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error('Error triggering batch matching:', error);
-    throw error;
+export const triggerBatchMatching = async (internshipId) => {
+  if (internshipId === undefined || internshipId === null || internshipId === '') {
+    throw new Error('Select an internship before processing deadline matching.');
   }
+  return processDeadlineMatching(internshipId);
 };

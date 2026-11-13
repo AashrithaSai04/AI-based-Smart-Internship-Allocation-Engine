@@ -40,7 +40,8 @@ import {
   Description,
   CheckCircle
 } from "@mui/icons-material";
-import { getInternships, uploadResumeFile, submitInternshipApplication } from "../../api/api";
+import { getInternships, uploadResumeFile, submitInternshipApplication, logoutUser } from "../../api/api";
+import StudentChatbot from "./StudentChatbot.jsx";
 
 const StudentDashboard = () => {
   const [tab, setTab] = useState(0);
@@ -63,12 +64,8 @@ const StudentDashboard = () => {
   const [studentName, setStudentName] = useState("");
   const [studentEmail, setStudentEmail] = useState("");
   const [applications, setApplications] = useState([]);
-
-  const mockApplied = [
-    { id: 1, title: "Software Development Intern", company: "Infosys", status: "Under Review" },
-    { id: 2, title: "Data Science Intern", company: "Tata Consultancy Services", status: "Accepted" },
-    { id: 3, title: "Marketing Intern", company: "Reliance", status: "Pending" },
-  ];
+  const [logoutError, setLogoutError] = useState("");
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   useEffect(() => {
     fetchInternships();
@@ -80,14 +77,7 @@ const StudentDashboard = () => {
       setInternships(response.data || []);
     } catch (error) {
       console.error("Failed to fetch internships", error);
-      // Use mock data
-      setInternships([
-        { id: 1, title: "Frontend Developer", company: "TechStart", location: "Bangalore" },
-        { id: 2, title: "Backend Developer", company: "DataCorp", location: "Mumbai" },
-        { id: 3, title: "Data Analyst", company: "InfoEdge", location: "Hyderabad" },
-        { id: 4, title: "UI/UX Designer", company: "DesignStudio", location: "Delhi" },
-        { id: 5, title: "Marketing Intern", company: "BrandCo", location: "Chennai" },
-      ]);
+      setInternships([]);
     }
   };
 
@@ -208,7 +198,7 @@ const StudentDashboard = () => {
         student_name: studentName,
         student_email: studentEmail,
         resume_text: resumeText,
-        internship_id: internship.id || internship._id || `${internship.Role}-${internship.Company}`,
+        internship_id: internship.Internship_Index ?? internship.internship_index ?? internship.id ?? internship._id,
         location: userLocation,
         social_category: socialCategory,
         past_participation: pastParticipation
@@ -221,7 +211,7 @@ const StudentDashboard = () => {
         ...applicationData,
         application_id: result.application_id,
         internship_title: internship.Role || internship.title,
-        company: internship.Company || internship.company,
+        company: internship["Company Name"] || internship.Company || internship.company,
         status: "pending",
         submitted_at: new Date().toISOString()
       };
@@ -234,11 +224,32 @@ const StudentDashboard = () => {
     }
   };
 
+  const handleLogout = async () => {
+    setLogoutError("");
+    setIsLoggingOut(true);
+    try {
+      await logoutUser();
+      localStorage.removeItem("role");
+      localStorage.removeItem("token");
+      window.location.href = "/";
+    } catch (error) {
+      setLogoutError(error.message || "Unable to log out. Please try again.");
+    } finally {
+      setIsLoggingOut(false);
+    }
+  };
+
   return (
     <Box sx={{ p: 3, minHeight: "100vh", bgcolor: "#f5f5f5" }}>
-      <Typography variant="h4" gutterBottom sx={{ color: "#1976d2", fontWeight: "bold" }}>
-        Student Dashboard
-      </Typography>
+      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
+        <Typography variant="h4" sx={{ color: "#1976d2", fontWeight: "bold" }}>
+          Student Dashboard
+        </Typography>
+        <Button variant="outlined" onClick={handleLogout} disabled={isLoggingOut}>
+          {isLoggingOut ? "Logging out..." : "Logout"}
+        </Button>
+      </Box>
+      {logoutError && <Alert severity="error" sx={{ mb: 2 }}>{logoutError}</Alert>}
       
       <Grid container spacing={3} sx={{ mb: 4 }}>
         <Grid item xs={12} sm={4}>
@@ -273,6 +284,7 @@ const StudentDashboard = () => {
             <Tab label="Available Internships" />
             <Tab label="AI Resume Matching" />
             <Tab label="My Applications" />
+            <Tab label="AI Internship Assistant" />
           </Tabs>
         </Box>
         
@@ -584,22 +596,7 @@ const StudentDashboard = () => {
                       <TableCell>{new Date(app.submitted_at).toLocaleDateString()}</TableCell>
                     </TableRow>
                   ))}
-                  {/* Show mock applications */}
-                  {mockApplied.map((app) => (
-                    <TableRow key={`mock-${app.id}`}>
-                      <TableCell>{app.title}</TableCell>
-                      <TableCell>{app.company}</TableCell>
-                      <TableCell>
-                        <Chip 
-                          label={app.status} 
-                          color={app.status === 'Under Review' ? 'warning' : 'success'}
-                          size="small"
-                        />
-                      </TableCell>
-                      <TableCell>-</TableCell>
-                    </TableRow>
-                  ))}
-                  {applications.length === 0 && mockApplied.length === 0 && (
+                  {applications.length === 0 && (
                     <TableRow>
                       <TableCell colSpan={4} sx={{ textAlign: 'center', py: 3 }}>
                         No applications submitted yet
@@ -609,6 +606,20 @@ const StudentDashboard = () => {
                 </TableBody>
               </Table>
             </TableContainer>
+          </CardContent>
+        )}
+
+        {tab === 3 && (
+          <CardContent>
+            <StudentChatbot
+              resumeText={resumeText}
+              studentName={studentName}
+              studentEmail={studentEmail}
+              userLocation={userLocation}
+              socialCategory={socialCategory}
+              pastParticipation={pastParticipation}
+              applications={applications}
+            />
           </CardContent>
         )}
 

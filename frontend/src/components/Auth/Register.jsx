@@ -6,10 +6,6 @@ import {
   Typography,
   TextField,
   Button,
-  Radio,
-  RadioGroup,
-  FormControlLabel,
-  FormLabel,
   Stack,
 } from "@mui/material";
 
@@ -17,12 +13,12 @@ const Register = ({ onRegisterSuccess }) => {
   const [formData, setFormData] = useState({
     email: "",
     password: "",
-    role: "student",
     name: "",
     skills: "",
     preferences: "",
     resume: null,
   });
+  const [message, setMessage] = useState({ text: "", severity: "" });
 
   const handleChange = (e) => {
     const { name, value, files } = e.target;
@@ -35,14 +31,19 @@ const Register = ({ onRegisterSuccess }) => {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setMessage({ text: "", severity: "" });
     try {
-      await registerUser(formData);
+      const result = await registerUser(formData);
+      setMessage({ text: "Registration successful!", severity: "success" });
       alert("Registration successful!");
       if (onRegisterSuccess) {
-        onRegisterSuccess(formData.role);
+        onRegisterSuccess(result.user);
       }
     } catch (error) {
-      alert("Registration failed.");
+      setMessage({
+        text: error.message || "Registration failed.",
+        severity: "error",
+      });
     }
   };
 
@@ -71,6 +72,11 @@ const Register = ({ onRegisterSuccess }) => {
         <Typography variant="h5" mb={2} align="center">
           Create Account
         </Typography>
+        {message.text && (
+          <Typography color={message.severity} sx={{ mb: 2 }} role="alert">
+            {message.text}
+          </Typography>
+        )}
         <form onSubmit={handleSubmit}>
           <Stack spacing={2}>
             <TextField
@@ -91,26 +97,7 @@ const Register = ({ onRegisterSuccess }) => {
               required
               fullWidth
             />
-            <FormLabel>Register as</FormLabel>
-            <RadioGroup
-              row
-              name="role"
-              value={formData.role}
-              onChange={handleChange}
-            >
-              <FormControlLabel
-                value="student"
-                control={<Radio />}
-                label="Student"
-              />
-              <FormControlLabel
-                value="admin"
-                control={<Radio />}
-                label="Admin"
-              />
-            </RadioGroup>
-            {formData.role === "student" && (
-              <>
+            <>
                 <TextField
                   label="Full Name"
                   name="name"
@@ -148,7 +135,6 @@ const Register = ({ onRegisterSuccess }) => {
                     name="resume"
                     accept=".pdf,.doc,.docx"
                     onChange={handleChange}
-                    required
                     hidden
                   />
                 </Button>
@@ -157,8 +143,7 @@ const Register = ({ onRegisterSuccess }) => {
                     Selected: {formData.resume.name}
                   </Typography>
                 )}
-              </>
-            )}
+            </>
             <Button
               type="submit"
               variant="contained"
