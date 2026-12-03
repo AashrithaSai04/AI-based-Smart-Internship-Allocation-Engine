@@ -434,7 +434,6 @@ def calculate_final_score(skills_score, resume_location, internship_location, re
 resumes_df_loaded = None
 resume_embeddings = None
 internship_embeddings = None
-rag_internship_embeddings = None
 similarity_matrix = None
 model = None
 matching_data_ready = False
@@ -442,7 +441,7 @@ matching_data_error = None
 
 def load_data_and_model():
     global resumes_df_loaded, internships_df_loaded, resume_embeddings, internship_embeddings
-    global rag_internship_embeddings, similarity_matrix, model
+    global similarity_matrix, model
     global matching_data_ready, matching_data_error
 
     resumes_file_path = os.path.join(BASE_DIR, 'resumes_updated.csv')
@@ -451,7 +450,6 @@ def load_data_and_model():
     resumes_df_loaded = None
     resume_embeddings = None
     internship_embeddings = None
-    rag_internship_embeddings = None
     similarity_matrix = None
     model = None
     try:
@@ -469,25 +467,6 @@ def load_data_and_model():
         model = SentenceTransformer('all-MiniLM-L6-v2')
         internship_embeddings = model.encode(internships_df_loaded['cleaned_description'].tolist(), convert_to_tensor=True).cpu().numpy()
 
-        rag_context_texts = []
-        for _, row in internships_df_loaded.iterrows():
-            fields = [
-                row.get('Role', ''),
-                row.get('Company Name', ''),
-                row.get('Location', ''),
-                row.get('Duration', ''),
-                row.get('Stipend', ''),
-                row.get('Intern Type', ''),
-                row.get('Skills', ''),
-                row.get('Perks', ''),
-                row.get('Sector', ''),
-                row.get('AA_Preference', ''),
-                row.get('cleaned_description', ''),
-            ]
-            combined_text = ' '.join(str(field) for field in fields if pd.notna(field) and str(field).strip())
-            rag_context_texts.append(preprocess_text(combined_text))
-
-        rag_internship_embeddings = model.encode(rag_context_texts, convert_to_tensor=True).cpu().numpy()
         resume_embeddings = model.encode(resumes_df_loaded['cleaned_resume'].tolist(), convert_to_tensor=True).cpu().numpy()
         similarity_matrix = cosine_similarity(resume_embeddings, internship_embeddings)
         matching_data_ready = True
@@ -569,174 +548,6 @@ def to_json_safe(value):
     if pd.isna(value):
         return None
     return value
-
-
-def detect_chat_intent(message):
-    message_lower = (message or '').lower()
-    if any(keyword in message_lower for keyword in ['compare', 'difference', 'versus', 'vs', 'between the top two']):
-        return 'compare'
-    if any(keyword in message_lower for keyword in ['missing', 'gap', 'learn', 'improve', 'lacking', 'missing skills']):
-        return 'gap'
-    if any(keyword in message_lower for keyword in ['why', 'ranked', 'ranking', 'explain', 'because']):
-        return 'explain'
-    if any(keyword in message_lower for keyword in ['status', 'application status', 'my applications', 'applied']):
-        return 'status'
-    return 'recommend'
-
-
-def summarize_internship_match(row, resume_text=''):
-    required_skills = parse_list_field(row.get('Skills', ''))
-    resume_lower = (resume_text or '').lower()
-    matched_skills = [skill for skill in required_skills if skill.lower() in resume_lower]
-    missing_skills = [skill for skill in required_skills if skill not in matched_skills]
-
-    return {
-        'role': row.get('Role') or row.get('title') or 'Internship',
-        'company': row.get('Company Name') or row.get('Company') or row.get('company') or '',
-        'location': row.get('Location') or row.get('location') or '',
-        'stipend': row.get('Stipend') or row.get('stipend') or 'Not specified',
-        'sector': row.get('Sector') or row.get('sector') or '',
-        'match_score': round(float(row.get('Final_Score', 0)) * 100, 1),
-        'matched_skills': matched_skills[:6],
-        'missing_skills': missing_skills[:6],
-    }
-
-
-def get_student_recommendations(resume_text, resume_location='Unknown', social_category='General', past_participation=0, top_n=5):
-    global internships_df_loaded, rag_internship_embeddings, model
-
-    if internships_df_loaded is None or model is None or rag_internship_embeddings is None:
-        load_data_and_model()
-
-    if internships_df_loaded is None:
-        return pd.DataFrame()
-
-    cleaned_resume = preprocess_text(resume_text)
-    if cleaned_resume and model is not None and rag_internship_embeddings is not None:
-        resume_embedding = model.encode([cleaned_resume], convert_to_tensor=True).cpu().numpy()
-        similarities = cosine_similarity(resume_embedding, rag_internship_embeddings)[0]
-    else:
-        similarities = np.zeros(len(internships_df_loaded))
-
-    combined_scores = internships_df_loaded.copy()
-    combined_scores['RAG_Score'] = similarities
-
-    combined_scores['Final_Score'] = combined_scores.apply(
-        lambda row: calculate_final_score(
-            skills_score=row['RAG_Score'],
-            resume_location=resume_location,
-            internship_location=row['Location'],
-            resume_social_cat=social_category,
-            internship_aa_preference=row['AA_Preference'],
-            past_participation=(past_participation > 0)
-        ), axis=1
-    )
-
-    available_internships = combined_scores[combined_scores['Allocated_Spots'] < combined_scores['Capacity']].copy()
-    top_matches = available_internships.sort_values(by=['Final_Score', 'RAG_Score'], ascending=False).head(top_n)
-    return top_matches
-
-
-def build_chat_answer(intent, message, resume_text, resume_location, social_category, past_participation, student_name='', student_email='', applications=None):
-    top_matches = get_student_recommendations(
-        resume_text=resume_text,
-        resume_location=resume_location,
-        social_category=social_category,
-        past_participation=past_participation,
-        top_n=5,
-    )
-
-    if top_matches.empty:
-        return {
-            'answer': 'I could not load internship data right now. Please try again after the backend finishes loading.',
-            'sources': [],
-        }
-
-    first_summary = summarize_internship_match(top_matches.iloc[0], resume_text)
-    sources = [summarize_internship_match(row, resume_text) for _, row in top_matches.iterrows()]
-
-    tracked_applications = applications or []
-    if not tracked_applications and (student_name or student_email):
-        tracked_applications = [
-            app for app in get_persisted_applications()
-            if (
-                (student_name and str(app.get('student_name', '')).strip().lower() == student_name.strip().lower())
-                or (student_email and str(app.get('student_email', '')).strip().lower() == student_email.strip().lower())
-            )
-        ]
-
-    if intent == 'status':
-        if not tracked_applications:
-            return {
-                'answer': 'I do not see any application records for you yet. Once you apply, I can summarize their status here.',
-                'sources': sources,
-            }
-
-        lines = []
-        for app in tracked_applications[:6]:
-            title = app.get('internship_title') or app.get('title') or app.get('internship_id') or 'Internship'
-            company = app.get('company') or app.get('company_name') or ''
-            status = app.get('status', 'pending')
-            lines.append(f"{title} {f'({company})' if company else ''} -> {status}")
-
-        return {
-            'answer': 'Here is your current application status:\n' + '\n'.join(lines),
-            'sources': sources,
-        }
-
-    if intent == 'compare' and len(top_matches) >= 2:
-        second_summary = summarize_internship_match(top_matches.iloc[1], resume_text)
-        answer = (
-            f"I compared your top two matches. {first_summary['role']} is currently ahead with a {first_summary['match_score']}% fit, "
-            f"while {second_summary['role']} is at {second_summary['match_score']}%. "
-            f"{first_summary['role']} is stronger on overall relevance, while {second_summary['role']} differs mainly in location and requirements."
-        )
-        return {'answer': answer, 'sources': sources[:2]}
-
-    if intent == 'gap':
-        missing_pool = []
-        for summary in sources[:3]:
-            missing_pool.extend(summary['missing_skills'])
-        missing_unique = []
-        for skill in missing_pool:
-            if skill not in missing_unique:
-                missing_unique.append(skill)
-
-        if missing_unique:
-            answer = (
-                f"Your strongest matches are {', '.join(item['role'] for item in sources[:3])}. "
-                f"The most common skills you are missing are {', '.join(missing_unique[:5])}. "
-                f"For the current #1 match, focus on {', '.join(first_summary['missing_skills'][:3]) or 'the listed internship requirements'} next."
-            )
-        else:
-            answer = (
-                f"Your resume already covers the main requirements for {first_summary['role']}. "
-                "I do not see a clear skill gap from the top matches, so the next improvement would be tailoring your projects and summary to the role."
-            )
-        return {'answer': answer, 'sources': sources[:3]}
-
-    if intent == 'explain':
-        matched_text = ', '.join(first_summary['matched_skills']) if first_summary['matched_skills'] else 'the role description and your resume content'
-        missing_text = ', '.join(first_summary['missing_skills'][:3]) if first_summary['missing_skills'] else 'no obvious gaps'
-        answer = (
-            f"{first_summary['role']} is ranked #1 because your resume overlaps with {matched_text}. "
-            f"The main missing or less explicit requirements are {missing_text}. "
-            f"That combination gives it a {first_summary['match_score']}% fit in the current ranking."
-        )
-        return {'answer': answer, 'sources': sources[:3]}
-
-    top_roles = ', '.join(item['role'] for item in sources[:3])
-    answer = (
-        f"Based on your profile, your strongest matches are {top_roles}. "
-        f"{first_summary['role']} is the best fit right now with a {first_summary['match_score']}% score. "
-        f"It matches on {', '.join(first_summary['matched_skills']) if first_summary['matched_skills'] else 'the main role requirements'}"
-    )
-    if first_summary['missing_skills']:
-        answer += f" and still has some room to grow on {', '.join(first_summary['missing_skills'][:3])}."
-    else:
-        answer += "."
-
-    return {'answer': answer, 'sources': sources[:3]}
 
 
 def get_top_matches_with_final_score(resume_index, similarity_matrix, resumes_df, internships_df, top_n=5):
@@ -1020,7 +831,7 @@ def enforce_csrf_for_authenticated_writes():
 
 @app.route('/')
 def home():
-    return "Flask app is running. Matchmaking endpoints available at /match_internships, /match_resumes, and /student/chat."
+    return "Flask app is running. Matchmaking endpoints available at /match_internships and /match_resumes."
 
 
 @app.route('/get_internships', methods=['GET'])
@@ -1134,46 +945,6 @@ def match_resumes():
         return jsonify(to_json_safe(top_matches.to_dict(orient='records')))
     except Exception as e:
         return jsonify({"error": str(e)}), 500
-
-
-@app.route('/student/chat', methods=['POST'])
-@role_required('student')
-def student_chat():
-    try:
-        data = request.get_json() or {}
-        message = data.get('message', '').strip()
-        resume_text = data.get('resume_text', '').strip()
-        resume_location = data.get('location', 'Unknown')
-        social_category = data.get('social_category', 'General')
-        past_participation = int(data.get('past_participation', 0) or 0)
-        student_name = data.get('student_name', '').strip()
-        student_email = data.get('student_email', '').strip()
-        applications = data.get('applications', [])
-
-        if not message:
-            return jsonify({'error': 'Missing message'}), 400
-
-        intent = detect_chat_intent(message)
-        chat_response = build_chat_answer(
-            intent=intent,
-            message=message,
-            resume_text=resume_text,
-            resume_location=resume_location,
-            social_category=social_category,
-            past_participation=past_participation,
-            student_name=student_name,
-            student_email=student_email,
-            applications=applications,
-        )
-
-        return jsonify({
-            'answer': chat_response['answer'],
-            'sources': chat_response.get('sources', []),
-            'intent': intent,
-        })
-
-    except Exception as e:
-        return jsonify({'error': str(e)}), 500
 
 
 @app.route('/upload_resume', methods=['POST'])

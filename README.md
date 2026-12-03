@@ -33,7 +33,6 @@ has not been hardened or configured as a production-ready deployment.
 - Internship deadlines and deadline-triggered matching.
 - SQLite persistence for users, internships, applications, deadlines, capacity,
   and allocated spots.
-- Student chatbot responses based on internship and application information.
 
 ## 3. Technology Stack
 
@@ -108,11 +107,9 @@ when the processing path completes.
 
 The backend asks Sentence Transformers to load the model by the name
 `all-MiniLM-L6-v2` and generates embeddings for cleaned resume text and
-internship descriptions. The current code does not pass the bundled
-`backend/sentence_bert_model/` directory to Sentence Transformers, so that
-directory is not the explicit runtime loading path. The library may resolve
-the named model from its local cache or download it according to the installed
-Sentence Transformers configuration.
+internship descriptions. No model checkpoint is bundled with the project; the
+library resolves the named model from its local cache or downloads it according
+to the installed Sentence Transformers configuration.
 
 The committed resume pickle and NumPy embedding artifacts are not required by
 the current runtime path and should not be published with the project.
@@ -175,7 +172,6 @@ backend/
   app.py                         Flask API and matching workflow
   create_admin.py                Private administrator creation CLI
   internships_updated.csv        Internship source data
-  sentence_bert_model/           Bundled model assets
   requirements.txt               Python dependencies
   test_*.py                      Backend tests
   users.sqlite3                  Local database; ignored by Git
@@ -185,7 +181,7 @@ frontend/
   src/
     api/                         Frontend API client and development mocks
     components/Auth/             Authentication screens and route guard
-    components/Student/          Student dashboard and chatbot
+    components/Student/          Student dashboard
     components/Admin/            Administrator screens
   package.json                   Frontend dependencies and scripts
   vite.config.js                 Vite configuration
@@ -314,7 +310,7 @@ Protected routes use the Flask session cookie and server-side role checks.
 The global CSRF middleware checks every `POST`, `PUT`, `PATCH`, and `DELETE`
 request except `/login` and `/register`. A matching `csrf_token` cookie and
 `X-CSRF-Token` request header are therefore required for all other write
-requests, including matching, chat, upload, application, deadline, allocation,
+requests, including matching, upload, application, deadline, allocation,
 and logout requests. `GET` requests do not require the CSRF header.
 
 | Endpoint | Method | Purpose | Authentication |
@@ -328,7 +324,6 @@ and logout requests. `GET` requests do not require the CSRF header.
 | `/admin/dashboard/stats` | GET | Return administrator dashboard counts | Admin |
 | `/match_internships` | POST | Rank internships for a dataset resume index | Student + matching data + CSRF |
 | `/match_resumes` | POST | Rank resumes for an internship index | Admin + matching data + CSRF |
-| `/student/chat` | POST | Return a student-oriented chatbot response | Student + CSRF |
 | `/upload_resume` | POST | Parse and validate a PDF, DOCX, or TXT resume; optionally match it | Student + CSRF; instant matching also requires matching data |
 | `/submit_application` | POST | Persist a student application in SQLite | Student + CSRF |
 | `/set_deadline` | POST | Set or update an internship deadline | Admin + CSRF |

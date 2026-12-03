@@ -41,7 +41,6 @@ import {
   CheckCircle
 } from "@mui/icons-material";
 import { getInternships, uploadResumeFile, submitInternshipApplication, logoutUser } from "../../api/api";
-import StudentChatbot from "./StudentChatbot.jsx";
 
 const StudentDashboard = () => {
   const [tab, setTab] = useState(0);
@@ -284,7 +283,6 @@ const StudentDashboard = () => {
             <Tab label="Available Internships" />
             <Tab label="AI Resume Matching" />
             <Tab label="My Applications" />
-            <Tab label="AI Internship Assistant" />
           </Tabs>
         </Box>
         
@@ -606,20 +604,6 @@ const StudentDashboard = () => {
                 </TableBody>
               </Table>
             </TableContainer>
-          </CardContent>
-        )}
-
-        {tab === 3 && (
-          <CardContent>
-            <StudentChatbot
-              resumeText={resumeText}
-              studentName={studentName}
-              studentEmail={studentEmail}
-              userLocation={userLocation}
-              socialCategory={socialCategory}
-              pastParticipation={pastParticipation}
-              applications={applications}
-            />
           </CardContent>
         )}
 

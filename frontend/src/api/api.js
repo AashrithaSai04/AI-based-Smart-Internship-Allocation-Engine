@@ -217,29 +217,6 @@ export const submitInternshipApplication = async (applicationData) => {
   }
 };
 
-// Student-only AI assistant for internship guidance
-export const studentChat = async (chatPayload) => {
-  try {
-    const response = await apiFetch(`${API_BASE_URL}/student/chat`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(chatPayload),
-    });
-
-    if (!response.ok) {
-      const errorBody = await response.json().catch(() => ({}));
-      throw new Error(errorBody.error || `HTTP error! status: ${response.status}`);
-    }
-
-    return await response.json();
-  } catch (error) {
-    console.error('Error getting student chat response:', error);
-    throw error;
-  }
-};
-
 // Set deadline for internship applications
 export const setDeadline = async (internshipId, deadline) => {
   try {
